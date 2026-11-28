@@ -19,12 +19,44 @@
 - **Database Engine:** Google Scholar
 - **Execution Date:** 2026-11-25 (`f19ebb2` intake wave)
 - **Language Filter:** English full-text PDFs retrieved (`2022–2026` publication years across the 42 included studies)
-- **Queries Executed (per `screening.csv` `SearchRecord` tags):**
-  - `SEARCH-SCHOLAR-Q1`: Core Multimodal CVD Risk Prediction (ECG + Clinical/Lab/Lifestyle)
-  - `SEARCH-SCHOLAR-Q2`: Transformer Multimodal Fusion & Missing Modalities
-  - `SEARCH-SCHOLAR-Q3`: Explainable AI (SHAP / XAI Faithfulness & Calibration) in CVD
-  - `SEARCH-SCHOLAR-Q4`: Lifestyle Factors & Laboratory Biomarkers Incremental Value (`PG4`)
-  - `SEARCH-SCHOLAR-Q5`: Real-World Clinical Missing-Modality & Regional/South Asian Context
+- **Queries Executed (per `screening.csv` `SearchRecord` tags and local query folders):**
+  - `SEARCH-SCHOLAR-Q1`: Core Multimodal CVD Prediction (ECG + Clinical/EHR Fusion)
+  - `SEARCH-SCHOLAR-Q2`: Transformer & Deep Cross-Modal Fusion Architecture
+  - `SEARCH-SCHOLAR-Q3`: 4-Modality Focus — Laboratory (Biomarkers) & Lifestyle Factors (`PG4`)
+  - `SEARCH-SCHOLAR-Q4`: Multimodal Explainability / XAI (SHAP & Interpretability)
+  - `SEARCH-SCHOLAR-Q5`: Missing Modality & Real-World Clinical Data
+
+### 1.1 Verbatim Google Scholar Query Strings (`SEARCH-SCHOLAR-Q1` to `Q5`)
+
+#### 1. `SEARCH-SCHOLAR-Q1` — Core Multimodal CVD Prediction
+- **Goal:** Papers predicting cardiovascular disease risk by fusing ECG and Clinical/EHR data.
+```text
+"multimodal" ("ECG" OR "electrocardiogram") ("clinical" OR "EHR") "cardiovascular disease" ("risk prediction" OR "early detection")
+```
+
+#### 2. `SEARCH-SCHOLAR-Q2` — Transformer & Deep Cross-Modal Fusion
+- **Goal:** Papers focusing on Transformer, Cross-Modal Attention, and Deep Data Fusion architectures.
+```text
+("multimodal" OR "data fusion") ("ECG" OR "electrocardiogram") ("transformer" OR "cross-modal attention") "cardiovascular" "prediction"
+```
+
+#### 3. `SEARCH-SCHOLAR-Q3` — 4-Modality Focus (Laboratory & Lifestyle Factors)
+- **Goal:** Multimodal ECG studies incorporating laboratory biomarkers and lifestyle risk factors (`PG4`).
+```text
+"multimodal" "ECG" ("laboratory" OR "lifestyle" OR "biomarkers") "cardiovascular" ("risk prediction" OR "diagnosis")
+```
+
+#### 4. `SEARCH-SCHOLAR-Q4` — Multimodal Explainability / XAI
+- **Goal:** Studies applying SHAP, Explainable AI (XAI), or faithfulness/interpretability evaluation on multimodal CVD/ECG models (`PG3`).
+```text
+"multimodal" ("ECG" OR "electrocardiogram") ("SHAP" OR "explainable AI" OR "interpretability") "cardiovascular"
+```
+
+#### 5. `SEARCH-SCHOLAR-Q5` — Missing Modality & Real-World Clinical Data
+- **Goal:** Real-world clinical validation and handling missing modalities or incomplete hospital data (`PG5`).
+```text
+"multimodal" "cardiovascular disease" "ECG" ("missing modality" OR "missing data" OR "imputation") "risk prediction"
+```
 
 ---
 
