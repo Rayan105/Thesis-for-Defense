@@ -151,7 +151,7 @@ def wrap_html_doc(
   }}
   * {{ box-sizing: border-box; }}
   body {{
-    font-family: "Segoe UI", "Calibri", Arial, sans-serif;
+    font-family: "Nirmala UI", "Segoe UI", "Calibri", Arial, sans-serif;
     color: #1e293b;
     font-size: 9.2pt;
     line-height: 1.46;
@@ -1376,6 +1376,130 @@ def render_pdf(browser: str, html_path: str, pdf_path: str) -> None:
         raise RuntimeError(f"PDF export failed for {pdf_path} (rc={res.returncode}): {res.stderr}")
 
 
+def build_report_06_our_results_bn(
+    val_rows: list[dict[str, str]],
+    test_metrics: list[dict[str, str]],
+    boot_rows: list[dict[str, str]],
+    xai_shares: list[dict[str, str]],
+    aopc_rows: list[dict[str, str]],
+    stab_rows: list[dict[str, str]],
+) -> str:
+    """Standalone Bangla+English executive summary of OUR results, analysis & root causes."""
+    tm_idx = {(r["EXP"], r["Cohort"]): r for r in test_metrics}
+    bt_idx = {(r["EXP"], r["Cohort"]): r for r in boot_rows}
+    vr_idx = {(r["EXP"], r["Cohort"]): r for r in val_rows if r.get("Seed") == "20261127"}
+
+    core_cohorts = [
+        ("ALL_COHORTS", "12,719", "ALL_COHORTS (সব মিলিয়ে)"),
+        ("DS0001", "2,134", "DS0001 PTB-XL (WFDB+C)"),
+        ("DS0002", "81", "DS0002 CARDIO-ML-ED (PNG+C+L)"),
+        ("DS0003", "217", "DS0003 CAIR-CVD-2025 (BD)"),
+        ("DS0004", "10,287", "DS0004 Sulianova (70K)"),
+    ]
+    rows_html = []
+    for coh, n_str, label in core_cohorts:
+        t1 = tm_idx[("EXP0015", coh)]
+        t5 = tm_idx[("EXP0015_ENS5", coh)]
+        v1 = vr_idx[("EXP0015", coh)]
+        b1 = bt_idx[("EXP0015", coh)]
+        rows_html.append(
+            f"<tr class='{'hl-row' if coh in ('ALL_COHORTS', 'DS0002', 'DS0003') else ''}'>"
+            f"<td><strong>{esc(label)}</strong> ({n_str})</td>"
+            f"<td class='num'>{float(v1['Val_ROCAUC_Raw']):.4f}</td>"
+            f"<td class='num'><strong>{float(t1['Test_ROCAUC']):.4f}</strong><br><span style='font-size:6.8pt;color:#475569'>[{b1['ROCAUC_CI_Lo']}–{b1['ROCAUC_CI_Hi']}]</span></td>"
+            f"<td class='num'><strong>{float(t5['Test_ROCAUC']):.4f}</strong><br><span style='font-size:6.8pt;color:#475569'>F1 {float(t5['Test_F1']):.4f}</span></td>"
+            f"<td class='num'>{float(t1['Test_PRAUC']):.4f}</td>"
+            f"<td class='num'>{float(t1['Test_F1']):.4f}</td>"
+            f"<td class='num'>{float(t1['Test_ECE_Q15']):.4f}</td>"
+            f"<td class='num'>{float(t1['Tau85_Recall'])*100:.2f}%</td>"
+            f"</tr>"
+        )
+
+    stab = stab_rows[0] if stab_rows else {}
+    all_sh = next((r for r in xai_shares if r["Cohort"] == "ALL"), {})
+    mean_aopc = float(stab.get("Mean_Del_TopK_AOPC", 0.017086))
+    rand_aopc = float(stab.get("Mean_Del_Random_AOPC", -0.000544))
+    rev_aopc = float(stab.get("Mean_Del_Reverse_AOPC", -0.000746))
+
+    body = f"""
+<h2>১. আমাদের ফাইনাল রেজাল্ট ও স্কোর (<code>EVAL0001</code> হেল্ড-আউট টেস্ট, N = 12,719 ও <code>XAI0001</code>)</h2>
+<p>এই ডকুমেন্টে শুধুমাত্র আমাদের নিজস্ব প্রজেক্টের ফাইনাল টেস্ট স্কোর (<code>EXP0015 CVD-MM-Transformer</code>, <code>266,587</code> প্যারামিটার, জিরো-SMOTE), নিজস্ব বেসলাইন তুলনা, সংক্ষিপ্ত অ্যানালাইসিস এবং প্রতিটি স্কোর কেন এমন হয়েছে তার কারণ দেওয়া হলো।</p>
+
+<h3>১.১ আমাদের প্রস্তাবিত <code>CVD-MM-Transformer</code> (সিঙ্গেল-সিড ও ৫-সিড এনসেম্বল) স্কোর</h3>
+<table>
+  <thead>
+    <tr>
+      <th style="width:24%">কোহর্ট (টেস্ট N)</th>
+      <th class="num" style="width:9%">S11 Val AUC</th>
+      <th class="num" style="width:17%">Test ROC-AUC (95% CI)</th>
+      <th class="num" style="width:13%">5-Seed ENS5</th>
+      <th class="num" style="width:9%">PR-AUC</th>
+      <th class="num" style="width:8%">F1</th>
+      <th class="num" style="width:9%">ECE-q15</th>
+      <th class="num" style="width:11%">Recall (τ<sub>85</sub>)</th>
+    </tr>
+  </thead>
+  <tbody>{"".join(rows_html)}</tbody>
+</table>
+
+<ul>
+  <li><strong><code>EXP0015 ALL_COHORTS</code> পূর্ণ মেট্রিক্স:</strong> Accuracy <code>74.13%</code>, Precision <code>75.42%</code>, Recall <code>72.83%</code>, Specificity <code>75.48%</code>, NPV <code>72.89%</code>, Brier Score <code>0.1754</code> (<code>BSS 0.2981</code>), Cal Slope <code>0.9403</code>, Confusion Matrix <code>[TN=4722, FP=1534, FN=1756, TP=4707]</code>, ৫-সিড গড় Test AUC <code>0.8125 &plusmn; 0.0039</code>।</li>
+  <li><strong>Decision Curve Analysis (Net Benefit, <code>ALL_COHORTS</code>):</strong> p<sub>t</sub> = <code>0.20, 0.30, 0.40, 0.50</code>-এ Net Benefit যথাক্রমে <code>0.3947, 0.3408, 0.2940, 0.2498</code> (প্রতিটিতে Treat-All <code>0.3852, 0.2973, 0.1802, 0.0163</code> ও Treat-None <code>0.0000</code>-এর চেয়ে উত্তম)।</li>
+</ul>
+
+<h3>১.২ আমাদের নিজস্ব বেসলাইন ও অ্যাব্লেশন তুলনা (Test ROC-AUC)</h3>
+<ul>
+  <li><strong><code>ALL_COHORTS</code> (N=12,719):</strong> <code>EarlyConcat XGB</code> (<code>0.8205</code>, F1 <code>0.7355</code>), <code>Late OOF Stacker</code> (<code>0.8201</code>, F1 <code>0.7406</code>), <code>EXP0015_ENS5</code> (<code>0.8162</code>, <strong>F1 <code>0.7469</code></strong>), <code>ZeroFill No-Mask</code> (<code>0.8148</code>), <code>GatedAttention</code> (<code>0.8146</code>), <code>EXP0015</code> (<code>0.8131</code>, F1 <code>0.7410</code>)।</li>
+  <li><strong><code>DS0001 PTB-XL</code> (N=2,134):</strong> <code>Conv1D-BiLSTM</code> (<code>0.9328</code>, Holm p=0.0112) &gt; <code>EarlyXGB</code> (<code>0.9297</code>) &gt; <code>GatedAttn</code> (<code>0.9284</code>) &gt; <code>ResNet1D</code> (<code>0.9283</code>) &gt; <code>ENS5</code> (<code>0.9277</code>) &gt; <strong><code>EXP0015</code> (<code>0.9240</code>)</strong> &gt; <code>PatchTransf</code> (<code>0.9164</code>) &gt;&gt; <code>Tabular XGB (No ECG)</code> (<code>0.7611</code>, +0.1629 গেইন)।</li>
+  <li><strong><code>DS0002 CARDIO-ML-ED</code> (N=81):</strong> <strong><code>EXP0015_ENS5</code> (<code>0.7967</code>, F1 <code>0.7356</code>)</strong> &gt; <code>ZeroFill</code> (<code>0.7746</code>) &gt; <strong><code>EXP0015</code> (<code>0.7620</code>)</strong> &gt; <code>RF</code> (<code>0.7468</code>) &gt; <code>LR</code> (<code>0.7317</code>) &gt; <code>LGBM</code> (<code>0.7254</code>) &gt; <code>XGB</code> (<code>0.7229</code>) &gt; <code>GatedAttn</code> (<code>0.6597</code>) &gt; <code>2D-CNN PNG</code> (<code>0.6565</code>) &gt; <code>EarlyXGB</code> (<code>0.6465</code>)। <em>(সাবগ্রুপ: PNG থাকলে N=48 AUC <code>0.7875</code> বনাম মিসিং ECG N=33 AUC <code>0.6801</code>)।</em></li>
+  <li><strong><code>DS0003 CAIR-CVD-2025</code> (BD, N=217):</strong> <code>XGB</code> (<code>0.8681</code>) &gt; <code>LGBM</code> (<code>0.8612</code>) &gt; <strong><code>EXP0015</code> (<code>0.8520</code>)</strong> &approx; <code>RF</code> (<code>0.8467</code>, Holm p=1.0) &gt; <code>LR</code> (<code>0.8296</code>) &gt;&gt; <strong><code>WHO Clinical Score</code> (<code>0.5638</code>, +0.2882 গেইন)</strong>। <em>(<code>EXP0016</code> Test: <code>C-only 0.6270 &rarr; C+L 0.6921 &rarr; C+L+S 0.8305</code>)।</em></li>
+  <li><strong><code>DS0004 Sulianova</code> (N=10,287):</strong> <code>EarlyXGB</code> (<code>0.7907</code>) &approx; <code>LGBM</code> (<code>0.7906</code>) &approx; <code>GatedAttn</code> (<code>0.7902</code>) &approx; <code>XGB</code> (<code>0.7900</code>) &approx; <code>EXP0015</code> (<code>0.7877</code>) &gt;&gt; <code>WHO Score</code> (<code>0.6420</code>, +0.1457 গেইন)।</li>
+</ul>
+
+<h3>১.৩ এক্সপ্লেইনেবিলিটি (<code>XAI0001</code>), স্ট্রেস ও ফেয়ারনেস স্কোর</h3>
+<ul>
+  <li><strong>Coalition Shapley Modality Shares (এরর &le; 4.44e-16):</strong> Clinical = <code>{esc(all_sh.get('Mean_Share_C_pct','44.80'))}%</code> | ECG = <code>{esc(all_sh.get('Mean_Share_E_pct','27.19'))}%</code> (DS0001-এ <code>78.50%</code>, DS0002-এ <code>28.49%</code>) | Lab = <code>{esc(all_sh.get('Mean_Share_L_pct','14.69'))}%</code> | Lifestyle = <code>{esc(all_sh.get('Mean_Share_S_pct','13.31'))}%</code> (DS0003-এ <code>43.46%</code>)। LOMO কনকর্ড্যান্স <strong>&rho; = {esc(stab.get('LOMO_SHAP_Spearman_rho','1.0'))}</strong> (r = {esc(stab.get('LOMO_SHAP_Pearson_r','0.9761'))})।</li>
+  <li><strong>Faithfulness &amp; Shortcut Audit:</strong> Deletion AOPC = <strong><code>+{mean_aopc:.6f}</code></strong> &gt; Random (<code>{rand_aopc:.6f}</code>) ও Reverse (<code>{rev_aopc:.6f}</code>); ৫-সিড স্ট্যাবিলিটি &rho; = <code>{esc(stab.get('Seed5_Mean_Spearman_rho','0.9816'))}</code>। <code>CVD-MM-Transformer</code> <strong><code>0/4</code> কোহর্টে শর্টকাট-মুক্ত (<code>CLEAN</code>)</strong>, যেখানে <code>XGBoost</code> <code>DS0001</code>-এ <code>weight_kg_isnan</code>-কে #2 ফিচার বানায় (<code>SHORTCUT_DETECTED</code>)।</li>
+  <li><strong>স্ট্রেস ও ফেয়ারনেস:</strong> Full <code>0.8131</code> &rarr; Drop Life <code>0.8107</code> &rarr; Drop Lab <code>0.8061</code> &rarr; Drop ECG <code>0.7807</code>। Female <code>0.8100</code> vs Male <code>0.8188</code>; Age 18–44y <code>0.8251</code>, 45–64y <code>0.7794</code>, &ge;65y <code>0.9286</code>।</li>
+</ul>
+
+<h2>২. সংক্ষিপ্ত রেজাল্ট অ্যানালাইসিস</h2>
+<div class="callout-good">
+  <ol>
+    <li><strong>আসল মাল্টিমোডাল ও বাংলাদেশি কোহর্টে স্পষ্ট জয়:</strong> প্রচলিত <code>WHO Score</code> বাংলাদেশি ডেটায় (<code>DS0003</code>) প্রায় র‍্যান্ডম (<code>0.5638</code>), সেখানে আমাদের মডেল <strong><code>0.8520 (+0.2882)</code></strong> পেয়েছে। আর পেপার-ECG + ক্লিনিক্যাল + ল্যাব যুক্ত জরুরি বিভাগের কোহর্টে (<code>DS0002</code>) আমাদের ৫-সিড এনসেম্বল (<code>0.7967</code>) ও সিঙ্গেল-সিড (<code>0.7620</code>) সব সিম্পল ফিউশন ও ইউনিমোডাল ইমেজ মডেলকে (<code>GatedAttn 0.6597</code>, <code>CNN2D 0.6565</code>) হারিয়েছে।</li>
+    <li><strong>উৎকৃষ্ট ক্যালিব্রেশন ও শর্টকাট-মুক্ত XAI:</strong> <code>SMOTE</code> ছাড়াই পুলড <code>ECE = 0.0186</code>, স্ক্রিনিং রিকল <code>84.53%</code>, DCA-তে পজিটিভ Net Benefit এবং <code>0/4</code> শর্টকাট-মুক্ত প্রুভড AOPC ফেইথফুলনেস অর্জিত হয়েছে।</li>
+    <li><strong>সৎ ট্রেড-অফ:</strong> পুরো পুলড <code>ALL_COHORTS</code>-এ AUC-তে <code>EarlyXGB</code> (<code>0.8205</code>) সিঙ্গেল-সিড ট্রান্সফর্মারের (<code>0.8131</code>) চেয়ে <code>0.0074</code> বেশি হলেও F1 স্কোরে ট্রান্সফর্মার (<code>0.7410 / ENS5 0.7469</code>) এগিয়ে।</li>
+  </ol>
+</div>
+
+<div class="page-break"></div>
+<h2>৩. এই রেজাল্ট ও স্কোর কেন এমন আসছে? (মূল কারণসমূহ)</h2>
+<ol>
+  <li><strong><code>ALL_COHORTS</code> (<code>0.8131</code> / <code>ENS5 0.8162</code>) বনাম <code>EarlyXGB</code> (<code>0.8205</code>) কেন:</strong> টেস্ট সেটের <code>12,719</code> জন রোগীর <strong><code>80.88%</code> (<code>10,287</code> জন) এসেছে <code>DS0004 Sulianova</code> থেকে</strong>, যেখানে কোনো ECG নেই (পুরোটাই ট্যাবুলার)। ট্যাবুলার ডেটায় ট্রি-বেজড বুস্টিং ন্যাচারালি সামান্য এগিয়ে থাকায় (<code>0.7907</code> vs <code>0.7877</code>) পুলড AUC-তে <code>XGB</code> +0.0074 লিড পেয়েছে; কিন্তু F1-এ ট্রান্সফর্মারের ক্যালিব্রেশন (<code>0.7410 / 0.7469</code>) জিতেছে।</li>
+  <li><strong><code>DS0001 PTB-XL</code>-এ <code>0.9240</code> ও <code>Conv1D-BiLSTM</code> (<code>0.9328</code>) এগিয়ে থাকার কারণ:</strong> এখানে হাই-রেজোলিউশন ডিজিটাল 12-lead ECG থাকায় মডেলের <strong><code>78.50%</code> সিদ্ধান্তই ECG থেকে আসে</strong> (ECG বাদ দিলে ট্যাবুলার XGB নামে <code>0.7611</code>-এ)। একক টাইম-সিরিজ সিগন্যালে স্পেশালাইজড <code>Conv1D-BiLSTM</code> ৪-কোহর্ট জেনারেলাইজড <code>64D</code> ট্রান্সফর্মারের চেয়ে <code>0.0088</code> সূক্ষ্ম সুবিধা পেয়েছে।</li>
+  <li><strong><code>DS0002 CARDIO-ML-ED</code>-এ ফিউশন জয় (<code>0.7967</code> vs <code>0.6597</code>) ও <code>0.85+</code> না হওয়ার কারণ:</strong> পেপার PNG লাল গ্রিড রিমুভ + <code>CompactCNN2DPNG Dual Max+Avg Pooling</code> + <code>15%</code> Modality Dropout ও <code>~ModalityMask_CELS</code> মাস্কিং থাকায় ৪১% মিসিং-ECG স্যাম্পল সামলেও মডেল ভেঙে পড়েনি (PNG সহ <code>0.7875</code> বনাম মিসিং ECG <code>0.6801</code>)। তবে ডায়াগনস্টিক লিকেজ এড়াতে <strong><code>Troponin-I</code> (Tier-B) বাদ রাখা</strong>, মাত্র <code>81</code> টেস্ট স্যাম্পল এবং পেপার-স্ক্যান নয়েজের কারণে স্কোর <code>~0.76–0.80</code>-এ থেকেছে।</li>
+  <li><strong><code>DS0003 CAIR-CVD-2025</code> (বাংলাদেশ)-এ <code>0.8520</code> (<code>+0.2882</code> vs WHO) আসার কারণ:</strong> এখানে <strong>Lifestyle (<code>43.46%</code>) + Lab <code>mg/dL</code> (<code>22.93%</code>) + Clinical (<code>33.61%</code>)</strong> যৌথভাবে কাজ করেছে। <code>EXP0016</code> প্রমাণ করে <code>Clinical+Lab</code> থেকে <code>+ Lifestyle</code> দিলে টেস্ট AUC <code>0.6921 &rarr; 0.8305</code>-এ লাফ দেয়—যা প্রচলিত <code>WHO Score</code> (<code>0.5638</code>) ধরতে পারে না।</li>
+  <li><strong><code>DS0004 Sulianova</code>-তে <code>~0.79</code> সিলিং থাকার কারণ:</strong> এখানে কোনো ECG নেই এবং কোলেস্টেরল/গ্লুকোজ কেবল <code>1–3</code> অর্ডিনাল ক্যাটাগরি। প্রি-স্প্লিট SMOTE বা লিকেজ না করায় এই ১১টি ট্যাবুলার ফিচারের আসল ও সৎ সিলিংই হলো <code>~0.79</code> (যেখানে <code>71.99%</code> অবদান SBP ও বয়সের)।</li>
+  <li><strong><code>CVD-MM-Transformer</code> শর্টকাট-মুক্ত কিন্তু <code>XGB</code> শর্টকাট ধরার কারণ:</strong> <code>PTB-XL</code>-এ <code>56.7%–68%</code> ওজন/উচ্চতা মিসিং। ট্রি-মডেল <code>XGBoost</code> ওই ক্লিনিক মিসিংনেস ফ্ল্যাগ (<code>weight_kg_isnan</code> #2 ফিচার) মুখস্থ করেছে; কিন্তু আমাদের ট্রান্সফর্মার <code>15%</code> মডালিটি ড্রপআউট ও ECG ওয়েভফর্ম ফিচার ব্যবহার করায় বায়োলজিক্যাল সিগন্যালেই স্থির থেকেছে (<code>0/4 CLEAN</code>)।</li>
+</ol>
+"""
+
+    return wrap_html_doc(
+        "Results Summary",
+        "Our FYDP Final Results, Analysis & Score Reasoning (EVAL0001 / XAI0001)",
+        "আমাদের নিজস্ব মডেল (CVD-MM-Transformer) ও বেসলাইনের ফলাফল, সংক্ষিপ্ত বিশ্লেষণ এবং প্রতিটি স্কোরের পেছনের বৈজ্ঞানিক কারণ",
+        "#0284c7",
+        "#0c4a6e",
+        [
+            ("0.8131 / 0.8162", "Pooled Test AUC (1S / ENS5)", "N=12,719; Best F1 0.7410 / 0.7469"),
+            ("0.9240 / 0.7967", "ECG Cohorts (PTB-XL / ED)", "PTB-XL +0.163 vs XGB; ED beats Gated"),
+            ("0.8520 (+0.288)", "Bangladesh DS0003 vs WHO", "Lifestyle +43.46% SHAP; WHO 0.5638"),
+            ("CLEAN (0/4)", "Shortcut & AOPC Verified", "Del AOPC +0.0171 > Rand; ECE 0.0186"),
+        ],
+        body,
+    )
+
+
 def main() -> None:
     os.makedirs(PDF_OUT_DIR, exist_ok=True)
     os.makedirs(HTML_OUT_DIR, exist_ok=True)
@@ -1418,6 +1542,17 @@ def main() -> None:
                 aopc_rows,
                 stab_rows,
                 shortcut_rows,
+            ),
+        ),
+        (
+            "Our_Results_Summary_and_Analysis",
+            build_report_06_our_results_bn(
+                val_rows,
+                test_metrics,
+                boot_rows,
+                xai_shares,
+                aopc_rows,
+                stab_rows,
             ),
         ),
     ]
